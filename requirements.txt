@@ -1,0 +1,3 @@
+# Calculs : bibliotheque standard Python 3.10+ uniquement (math)
+# Graphiques : matplotlib
+matplotlib>=3.7

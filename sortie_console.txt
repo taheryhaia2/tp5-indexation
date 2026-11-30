@@ -1,0 +1,286 @@
+==========================================================================
+TP5 - PARTIE A : saturation de TF dans BM25
+==========================================================================
+
+A1 - fonction tf_sat() implementee (voir plus haut dans le fichier) :
+    K = k1                          si |D| = avgdl
+    K = k1 * (1 - b + b*dl/avgdl)   sinon
+    TF_sat = tf * (k1 + 1) / (tf + K)  et  TF_sat = 0 si tf = 0
+    controle : tf_sat(1) = 1.0000, tf_sat(0) = 0.0000, borne = 2.2000
+==========================================================================
+A2 - Saturation du TF pour k1 = 1.2 (|D| = avgdl, borne = k1 + 1 = 2.20)
+==========================================================================
+   tf      TF_sat    gain / ligne prec.   gain par occurrence     % de la borne
+----------------------------------------------------------------------------------------
+    1      1.0000                     -                     -            45.45%
+    2      1.3750               +0.3750                0.3750            62.50%
+    3      1.5714               +0.1964                0.1964            71.43%
+    5      1.7742               +0.2028                0.1014            80.65%
+   10      1.9643               +0.1901                0.0380            89.29%
+   20      2.0755               +0.1112                0.0111            94.34%
+   50      2.1484               +0.0730                0.0024            97.66%
+----------------------------------------------------------------------------------------
+Borne : lim(tf -> inf) TF_sat = k1 + 1 = 2.20
+Lecture : le GAIN PAR OCCURRENCE AJOUTEE diminue a chaque fois alors que le TF brut
+augmenterait de 1.0000 a chaque occurrence : c'est exactement la saturation.
+Comparez : 1re occurrence = +1.0000, 50e occurrence = +0.0024
+A comparer avec la diapo 31 du cours : meme progression (1.0000 puis 1.3750 ...),
+et le tableau atteint 97.66 % de la borne des tf = 50.
+
+==========================================================================
+A3 - Courbes de saturation (graphique : sorties/tp5_A3_saturation.png)
+==========================================================================
+Courbes tracees pour k1 in (0.5, 1.2, 2.0, 10.0) + TF brut + asymptotes k1+1.
+
+Verification numerique de la limite k1 -> 0 (k1 = 0.01) :
+  tf =  1 : TF_sat = 1.0000
+  tf =  3 : TF_sat = 1.0066
+  tf = 10 : TF_sat = 1.0090
+  tf = 30 : TF_sat = 1.0097
+  -> TF_sat -> 1 des que tf >= 1 : seule la PRESENCE du terme compte.
+
+Reponses :
+  * courbe la plus proche du modele BOOLEEN : k1 = 0.5 (plate, rasante, elle sature
+    presque immediatement ; a la limite k1 -> 0 elle devient la constante 1).
+  * courbe la plus proche du TF BRUT (y = tf) : k1 = 10 (elle monte presque
+    lineairement sur [0, 30] ; quand k1 -> infini, TF_sat -> tf).
+  * a l'origine toutes les courbes valent 1.0000 (= 1 pour tf = 1) : le
+    TF sature ne depend de k1 qu'a partir de tf >= 2.
+
+==========================================================================
+A4 - Demonstration : TF_sat = (k1+1) * tf/(tf + K_D)  avec k1 = 1.2 (K_D = k1)
+==========================================================================
+Soit B = k1 + 1 la borne. On cherche la fraction p de B atteinte :
+    TF_sat / B = tf / (tf + K_D) = p
+  <=>  tf = p (tf + K_D)  <=>  tf (1 - p) = p K_D  <=>  tf = K_D * p / (1 - p).
+
+Cas p = 1/2 :  tf = K_D = k1  ->  TF_sat = B / 2.
+Cas p -> 1   :  tf -> infini (la borne n'est jamais atteinte, seulement approchee).
+
+K_D = k1 = 1.2  (|D| = avgdl),  B = 2.2000
+
+     p    tf theorique    TF_sat(tf)     p * B     ecart
+--------------------------------------------------------------------------
+  0.50          1.2000        1.1000    1.1000  0.00e+00
+  0.90         10.8000        1.9800    1.9800  2.22e-16
+--------------------------------------------------------------------------
+p = 0.5 : tf = 1.2 -> TF_sat = 1.1000 = 2.2000 / 2 = 1.1000  (verifie)
+p = 0.9 : tf = 10.8 -> TF_sat = 1.9800 = 0.9 x 2.2000 = 1.9800  (verifie)
+Interpretation : pour depasser 90 % de la borne il faut deja tf = 10.8, soit 9 fois
+plus d'occurrences que pour 50 % : le rendement marginal s'effondre.
+
+==========================================================================
+A5 - tf = 3, k1 = 1.2, b = 0.75, avgdl = 100
+==========================================================================
+document           |D|  |D|/avgdl      K_D    TF_sat   % de la borne
+--------------------------------------------------------------------------
+court               50       0.50   0.7500    1.7600          80.00%
+long               200       2.00   2.1000    1.2941          58.82%
+--------------------------------------------------------------------------
+La saturation arrive PLUS VITE dans le document COURT :
+  K_D(court) = 0.750 < K_D(long) = 2.100, or TF_sat = B * tf/(tf + K_D) :
+  plus K_D est petit, plus tf/(tf + K_D) est proche de 1 pour un meme tf.
+C'est logique : la normalisation de longueur dit qu'un terme rare dans un document
+court est un signal FORT (le document parle peu, et il parle de ca), alors que 3
+occurrences dans un document 4 fois plus long que la moyenne sont un signal plus
+faible : un long document doit repeter davantage pour convaincre.
+
+Fin de la partie A.
+==============================================================================
+TP5 - PARTIE B : TF-IDF contre BM25, le corpus 'blockchain securite'
+==============================================================================
+
+==============================================================================
+B2 - Corpus : 5 documents, requete = "blockchain sécurité", tokenisation = split()
+==============================================================================
+N = 5, avgdl = 17.80
+
+Doc     |D|   texte
+------------------------------------------------------------------------------
+D1       20   blockchain blockchain blockchain blockchain blockchain bl...
+D2       23   la blockchain renforce la sécurité des transactions car l...
+D3       16   la sécurité des réseaux informatiques repose sur le chiff...
+D4       15   le football est un sport collectif très populaire en tuni...
+D5       15   la recette du couscous tunisien demande de la semoule des...
+
+IDF des termes de la requete (Lucene) :
+  blockchain   df = 2  ->  IDF Lucene = 0.8755   (IDF log10 N/df = 0.9163, IDF RSJ = 0.3365)
+  sécurité     df = 2  ->  IDF Lucene = 0.8755   (IDF log10 N/df = 0.9163, IDF RSJ = 0.3365)
+
+Doc    TF-IDF brut  TF-IDF cosinus   BM25 (1.2 ; 0.75)
+------------------------------------------------------------------------------
+D1          1.7636          0.8755              1.8075
+D2          1.9943          0.4010              2.2247
+D3          0.7664          0.1891              0.9132
+D4          0.0000          0.0000              0.0000
+D5          0.0000          0.0000              0.0000
+------------------------------------------------------------------------------
+Classement TF-IDF (brut)    : D2(1.994) > D1(1.764) > D3(0.766) > D4(0.000) > D5(0.000)
+Classement TF-IDF (cosinus) : D1(0.875) > D2(0.401) > D3(0.189) > D4(0.000) > D5(0.000)
+Classement BM25             : D2(2.225) > D1(1.808) > D3(0.913) > D4(0.000) > D5(0.000)
+
+Reponses :
+  * TF-IDF brut    : D2(1.994) > D1(1.764) > D3(0.766) > D4(0.000) > D5(0.000)
+  * TF-IDF cosinus : D1(0.875) > D2(0.401) > D3(0.189) > D4(0.000) > D5(0.000)
+  * BM25           : D2(2.225) > D1(1.808) > D3(0.913) > D4(0.000) > D5(0.000)
+
+  BM25 ecarte le spam, TF-IDF ne le fait pas assez :
+   - D1 (page spam) contient 20 x 'blockchain' et AUCUN 'securite' : son TF-IDF
+     est enorme car 1 + log10(20) = 2,30 contre 1 + log10(2) = 1,30 pour un
+     document qui n'utilise le terme que 2 fois, et le TF-IDF classique n'a
+     aucune saturation. En cosinus (TP3), D1 passe carrement PREMIER.
+   - BM25 : le TF sature plafonne la contribution de 'blockchain' dans D1 a
+     IDF x (k1+1) = 0,8755 x 2,2 = 1,926, et sa longueur (|D1| = 20) augmente
+     K_D. D2 cumule 'blockchain' ET 'securite' et passe devant.
+   - Nuance a signaler : D2 est 1er, mais D1 reste 2e devant D3 (le seul
+     document qui parle vraiment de securite) : la saturation limite les degats
+     du spam sans les annuler, car avec N = 5 on a IDF(blockchain) =
+     IDF(securite) = 0,8755 (aucune des deux notions n'est plus discriminante).
+  * Jugement humain : D2 (blockchain + securite argumentees), puis D3 (securite
+    seule, aucun 'blockchain'), et D1 en dernier (pur spam). Le classement BM25
+    est le plus proche de ce jugement ; le TF-IDF brut s'en ecarte et le TF-IDF
+    cosinus est franchement mauvais (spam en tete).
+
+Detail des contributions BM25 (k1 = 1.2, b = 0.75) :
+Doc       K_D   blockchain   securite    total
+------------------------------------------------------------
+D1      1.311       1.8075     0.0000   1.8075
+D2      1.463       1.1124     0.0000   2.2247
+D3      1.109       0.0000     0.0000   0.9132
+D4      1.058       0.0000     0.0000   0.0000
+D5      1.058       0.0000     0.0000   0.0000
+
+==============================================================================
+B3 - Classement BM25 selon k1 (b = 0.75)
+==============================================================================
+    k1   score D1   score D2    D1/D2   premier
+------------------------------------------------------------------------------
+  0.01     0.8837     1.7577    0.503   D2
+   0.5     1.2783     2.0129    0.635   D2
+   1.2     1.8075     2.2247    0.812   D2
+     2     2.3677     2.3671    1.000   D1
+     5     4.1258     2.5954    1.590   D1
+    10     6.2277     2.7144    2.294   D1
+    50    11.9646     2.8369    4.218   D1
+------------------------------------------------------------------------------
+
+Seuil (bissection) : D1 depasse D2 a partir de k1 ~ 2.00
+Verification : k1 = 1.99 -> D2(2.366) > D1(2.360) > D3(0.922) > D4(0.000) > D5(0.000)
+               k1 = 2.01 -> D1(2.374) > D2(2.368) > D3(0.922) > D4(0.000) > D5(0.000)
+
+Lien avec la partie A :
+  Quand k1 augmente, la borne k1 + 1 grandit et la saturation pese relativement
+  moins : la courbe k1 = 10 est quasi lineaire sur [0, 30], le score redevient
+  proportionnel au nombre d'occurrences, et le spam gagne.
+  Le seuil mesure ici (2.00) tombe juste au-dessus de k1 = 1.2 : a k1 = 2,
+  TF_sat(20 occurrences) vaut deja 2.70 pour une borne de 3.0,
+  donc D1 est servi presque 'plein' tandis que la borne de D2 ne progresse que
+  lentement (D2 a tf = 2 pour chaque terme : sa saturation est atteinte tot).
+  Autrement dit : plus k1 est grand, moins BM25 distingue 3 de 20 occurrences.
+
+==============================================================================
+B4 - D1 = n repetitions de 'blockchain' (k1 = 1.2, b = 0.75)
+==============================================================================
+     n  |D1|    avgdl     KD1  TF_sat(D1)  score D1  score D2  borne D1
+------------------------------------------------------------------------------
+     1     1    14.00   0.364      1.6126    1.4118    2.0389    1.9260
+     5     5    14.80   0.604      1.9629    1.7184    2.0830    1.9260
+    20    20    17.80   1.311      2.0646    1.8075    2.2247    1.9260
+   100   100    33.80   2.963      2.1367    1.8706    2.6453    1.9260
+  1000  1000   213.80   4.510      2.1901    1.9174    3.2143    1.9260
+------------------------------------------------------------------------------
+Borne theorique du score de D1 : IDF(blockchain) x (k1 + 1).
+  Le score de D1 ne la depasse JAMAIS : la partie TF_sat est bornee par k1 + 1,
+  donc score(D1) = IDF(blockchain) x TF_sat <= IDF(blockchain) x (k1 + 1).
+    n = 1     score(D1) = 1.4118   borne = 1.9260   marge restante = 26.70 %
+    n = 5     score(D1) = 1.7184   borne = 1.9260   marge restante = 10.78 %
+    n = 20    score(D1) = 1.8075   borne = 1.9260   marge restante =  6.15 %
+    n = 100   score(D1) = 1.8706   borne = 1.9260   marge restante =  2.88 %
+    n = 1000  score(D1) = 1.9174   borne = 1.9260   marge restante =  0.45 %
+  A n = 1000 repetitions, D1 n'a toujours pas atteint la borne : la limite est
+  approchee asymptotiquement (TF_sat / borne = tf / (tf + K_D) < 1).
+
+Pourquoi le score de D2 change-t-il alors que D2 est inchange ?
+  Parce que BM25 normalise par avgdl, la longueur MOYENNE de la collection :
+    n = 1     |D1| = 1     avgdl =   14.00  ->  score(D2) = 2.0389
+    n = 5     |D1| = 5     avgdl =   14.80  ->  score(D2) = 2.0830
+    n = 20    |D1| = 20    avgdl =   17.80  ->  score(D2) = 2.2247
+    n = 100   |D1| = 100   avgdl =   33.80  ->  score(D2) = 2.6453
+    n = 1000  |D1| = 1000  avgdl =  213.80  ->  score(D2) = 3.2143
+  Quand n augmente, |D1| augmente, donc avgdl augmente ; le document D2 (devenu
+  'court' par rapport a la moyenne) voit son K_D diminuer, donc son TF_sat
+  augmenter : son score MONTE sans qu'une seule de ses occurrences change.
+  C'est une dependance globale du modele a la collection (et un risque : un
+  document spam tres long peut faire remonter tous les documents courts).
+
+Graphique ecrit dans sorties/tp5_B4_spam.png
+
+==============================================================================
+B5 - Effet de b sur le classement (seuil ou D1 depasse D2, selon b)
+==============================================================================
+
+b = 0 :
+    k1   score D1   score D2   premier
+------------------------------------------------------------
+  0.01     0.8838     1.7596   D2
+   0.5     1.2812     2.1011   D2
+   1.2     1.8170     2.4075   D2
+     2     2.3876     2.6264   D2
+     5     4.2022     3.0016   D1
+    10     6.4201     3.2101   D1
+    50    12.7568     3.4345   D1
+  -> D1 depasse D2 a partir de k1 ~ 2.50
+  K_D : D1 = 1.200, D2 = 1.200 (a k1 = 1.2, pour situer)
+
+b = 0.75 :
+    k1   score D1   score D2   premier
+------------------------------------------------------------
+  0.01     0.8837     1.7577   D2
+   0.5     1.2783     2.0129   D2
+   1.2     1.8075     2.2247   D2
+     2     2.3677     2.3671   D1
+     5     4.1258     2.5954   D1
+    10     6.2277     2.7144   D1
+    50    11.9646     2.8369   D1
+  -> D1 depasse D2 a partir de k1 ~ 2.00
+  K_D : D1 = 1.311, D2 = 1.463 (a k1 = 1.2, pour situer)
+
+b = 1 :
+    k1   score D1   score D2   premier
+------------------------------------------------------------
+  0.01     0.8837     1.7571   D2
+   0.5     1.2773     1.9851   D2
+   1.2     1.8044     2.1698   D2
+     2     2.3611     2.2917   D1
+     5     4.1009     2.4834   D1
+    10     6.1661     2.5816   D1
+    50    11.7220     2.6813   D1
+  -> D1 depasse D2 a partir de k1 ~ 1.87
+  K_D : D1 = 1.348, D2 = 1.551 (a k1 = 1.2, pour situer)
+
+Comparaison des deux parametres :
+     b    seuil en k1
+------------------------------
+     0           2.50
+  0.75           2.00
+     1           1.87
+------------------------------
+Reponse : le seuil en k1 ne varie que de 1.87 a 2.50 quand b passe de 0 a 1,
+alors qu'il suffit de changer k1 d'un facteur 2 (1.2 -> 2.5) pour inverser le
+classement. En revanche, b modifie FORTEMENT les scores eux-memes :
+    b = 0     score(D2) = 2.4075, score(D1) = 1.8170
+    b = 0.75  score(D2) = 2.2247, score(D1) = 1.8075
+    b = 1     score(D2) = 2.1698, score(D1) = 1.8044
+Sur CE corpus, b a donc un effet plus FAIBLE que k1 sur le classement (le seuil
+ne bouge que de 1.87 a 2.50 en k1) parce que |D1|/avgdl = 1.12 :
+K_D(D1) ne passe que de 1.200 (b = 0) a 1.348 (b = 1), soit +12 % seulement.
+L'effet de b est de toute facon
+limite par le fait que D1 est un cas extreme (20 repetitions) : pour qu'il cede
+la place il faut de toute facon que k1 augmente. En revanche, b change nettement
+les valeurs absolues des scores (voir ci-dessus), donc l'ecart entre documents.
+Attention : conclusion valable pour ce corpus jouet de 5 documents ; sur une
+vraie collection, les longueurs sont plus homogenes et c'est k1 qui domine.
+
+Graphique ecrit dans sorties/tp5_B5_parametres.png
+
+Fin de la partie B.

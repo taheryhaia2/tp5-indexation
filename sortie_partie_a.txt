@@ -1,0 +1,88 @@
+==========================================================================
+TP5 - PARTIE A : saturation de TF dans BM25
+==========================================================================
+
+A1 - fonction tf_sat() implementee (voir plus haut dans le fichier) :
+    K = k1                          si |D| = avgdl
+    K = k1 * (1 - b + b*dl/avgdl)   sinon
+    TF_sat = tf * (k1 + 1) / (tf + K)  et  TF_sat = 0 si tf = 0
+    controle : tf_sat(1) = 1.0000, tf_sat(0) = 0.0000, borne = 2.2000
+==========================================================================
+A2 - Saturation du TF pour k1 = 1.2 (|D| = avgdl, borne = k1 + 1 = 2.20)
+==========================================================================
+   tf      TF_sat    gain / ligne prec.   gain par occurrence     % de la borne
+----------------------------------------------------------------------------------------
+    1      1.0000                     -                     -            45.45%
+    2      1.3750               +0.3750                0.3750            62.50%
+    3      1.5714               +0.1964                0.1964            71.43%
+    5      1.7742               +0.2028                0.1014            80.65%
+   10      1.9643               +0.1901                0.0380            89.29%
+   20      2.0755               +0.1112                0.0111            94.34%
+   50      2.1484               +0.0730                0.0024            97.66%
+----------------------------------------------------------------------------------------
+Borne : lim(tf -> inf) TF_sat = k1 + 1 = 2.20
+Lecture : le GAIN PAR OCCURRENCE AJOUTEE diminue a chaque fois alors que le TF brut
+augmenterait de 1.0000 a chaque occurrence : c'est exactement la saturation.
+Comparez : 1re occurrence = +1.0000, 50e occurrence = +0.0024
+A comparer avec la diapo 31 du cours : meme progression (1.0000 puis 1.3750 ...),
+et le tableau atteint 97.66 % de la borne des tf = 50.
+
+==========================================================================
+A3 - Courbes de saturation (graphique : sorties/tp5_A3_saturation.png)
+==========================================================================
+Courbes tracees pour k1 in (0.5, 1.2, 2.0, 10.0) + TF brut + asymptotes k1+1.
+
+Verification numerique de la limite k1 -> 0 (k1 = 0.01) :
+  tf =  1 : TF_sat = 1.0000
+  tf =  3 : TF_sat = 1.0066
+  tf = 10 : TF_sat = 1.0090
+  tf = 30 : TF_sat = 1.0097
+  -> TF_sat -> 1 des que tf >= 1 : seule la PRESENCE du terme compte.
+
+Reponses :
+  * courbe la plus proche du modele BOOLEEN : k1 = 0.5 (plate, rasante, elle sature
+    presque immediatement ; a la limite k1 -> 0 elle devient la constante 1).
+  * courbe la plus proche du TF BRUT (y = tf) : k1 = 10 (elle monte presque
+    lineairement sur [0, 30] ; quand k1 -> infini, TF_sat -> tf).
+  * a l'origine toutes les courbes valent 1.0000 (= 1 pour tf = 1) : le
+    TF sature ne depend de k1 qu'a partir de tf >= 2.
+
+==========================================================================
+A4 - Demonstration : TF_sat = (k1+1) * tf/(tf + K_D)  avec k1 = 1.2 (K_D = k1)
+==========================================================================
+Soit B = k1 + 1 la borne. On cherche la fraction p de B atteinte :
+    TF_sat / B = tf / (tf + K_D) = p
+  <=>  tf = p (tf + K_D)  <=>  tf (1 - p) = p K_D  <=>  tf = K_D * p / (1 - p).
+
+Cas p = 1/2 :  tf = K_D = k1  ->  TF_sat = B / 2.
+Cas p -> 1   :  tf -> infini (la borne n'est jamais atteinte, seulement approchee).
+
+K_D = k1 = 1.2  (|D| = avgdl),  B = 2.2000
+
+     p    tf theorique    TF_sat(tf)     p * B     ecart
+--------------------------------------------------------------------------
+  0.50          1.2000        1.1000    1.1000  0.00e+00
+  0.90         10.8000        1.9800    1.9800  2.22e-16
+--------------------------------------------------------------------------
+p = 0.5 : tf = 1.2 -> TF_sat = 1.1000 = 2.2000 / 2 = 1.1000  (verifie)
+p = 0.9 : tf = 10.8 -> TF_sat = 1.9800 = 0.9 x 2.2000 = 1.9800  (verifie)
+Interpretation : pour depasser 90 % de la borne il faut deja tf = 10.8, soit 9 fois
+plus d'occurrences que pour 50 % : le rendement marginal s'effondre.
+
+==========================================================================
+A5 - tf = 3, k1 = 1.2, b = 0.75, avgdl = 100
+==========================================================================
+document           |D|  |D|/avgdl      K_D    TF_sat   % de la borne
+--------------------------------------------------------------------------
+court               50       0.50   0.7500    1.7600          80.00%
+long               200       2.00   2.1000    1.2941          58.82%
+--------------------------------------------------------------------------
+La saturation arrive PLUS VITE dans le document COURT :
+  K_D(court) = 0.750 < K_D(long) = 2.100, or TF_sat = B * tf/(tf + K_D) :
+  plus K_D est petit, plus tf/(tf + K_D) est proche de 1 pour un meme tf.
+C'est logique : la normalisation de longueur dit qu'un terme rare dans un document
+court est un signal FORT (le document parle peu, et il parle de ca), alors que 3
+occurrences dans un document 4 fois plus long que la moyenne sont un signal plus
+faible : un long document doit repeter davantage pour convaincre.
+
+Fin de la partie A.
